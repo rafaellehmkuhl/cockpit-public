@@ -68,9 +68,7 @@ const interfaceStore = useAppInterfaceStore()
 const missionStore = useMissionStore()
 const vehicleStore = useMainVehicleStore()
 
-const liveCruiseSpeed = ref<number>(
-  Number(missionStore.cruiseSpeed ?? missionStore.defaultCruiseSpeed ?? shippedCruiseSpeed)
-)
+const liveCruiseSpeed = ref<number>(Number(missionStore.cruiseSpeed ?? shippedCruiseSpeed))
 const followsVehicleDefault = ref(missionStore.cruiseSpeed === null)
 watch(
   () => missionStore.cruiseSpeed,

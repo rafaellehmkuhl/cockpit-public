@@ -37,11 +37,13 @@ export const missionCruiseSpeed = (settings: CockpitMission['settings']): number
 
 /**
  * The cruise speed a mission item commands, as read back from a mission downloaded from the vehicle.
- * @param {MissionCommand[]} commands - The commands of the item, usually the mission's first
+ * @param {MissionCommand[] | undefined} commands - The commands of the item, usually the mission's first
  * @returns {number | null} The speed to command, or null when the item leaves the vehicle on its own
  */
-export const commandedCruiseSpeed = (commands: MissionCommand[]): number | null =>
-  validCruiseSpeed(commands.find((command) => command?.command === MavCmd.MAV_CMD_DO_CHANGE_SPEED)?.param2)
+export const commandedCruiseSpeed = (commands: MissionCommand[] | undefined): number | null =>
+  Array.isArray(commands)
+    ? validCruiseSpeed(commands.find((command) => command?.command === MavCmd.MAV_CMD_DO_CHANGE_SPEED)?.param2)
+    : null
 
 /**
  * The mission settings fields a cruise speed is saved in. Older Cockpits read only `defaultCruiseSpeed`, where the

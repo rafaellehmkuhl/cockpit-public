@@ -1280,6 +1280,10 @@ const uploadMissionToVehicle = async (): Promise<void> => {
 
   // An empty speed field sends nothing, so the vehicle keeps the speed its own parameters define.
   const cruiseSpeedToCommand = validCruiseSpeed(localCruiseSpeed.value)
+  // Commit the local cruise speed back to the store so the chosen value persists across sessions and mission restarts.
+  missionStore.defaultCruiseSpeed = cruiseSpeedToCommand
+  missionStore.cruiseSpeed = cruiseSpeedToCommand
+
   if (missionItemsToUpload.length > 1) {
     const firstMissionItem = missionItemsToUpload[1]
     const existing = Array.isArray(firstMissionItem.commands) ? firstMissionItem.commands : []
@@ -1303,9 +1307,6 @@ const uploadMissionToVehicle = async (): Promise<void> => {
       throw 'Vehicle is not online.'
     }
     await vehicleStore.uploadMission(missionItemsToUpload, loadingCallback)
-    // Commit the local cruise speed back to the store so the chosen value persists across sessions and mission restarts.
-    missionStore.defaultCruiseSpeed = cruiseSpeedToCommand
-    missionStore.cruiseSpeed = cruiseSpeedToCommand
     if (sendPlannedHome) {
       await sendPlannedHomeToVehicle(homeWaypoint.coordinates)
     } else {
@@ -1390,7 +1391,7 @@ const downloadMissionFromVehicle = async (): Promise<void> => {
     })
     updateWaypointMarkers()
     // The upload rewrites the speed command from the field, so the field starts from the one the mission carries.
-    missionStore.plannedCruiseSpeed = commandedCruiseSpeed(missionItemsInVehicle[1]?.commands ?? [])
+    missionStore.plannedCruiseSpeed = commandedCruiseSpeed(missionItemsInVehicle[1]?.commands)
 
     openSnackbar({ variant: 'success', message: 'Mission download succeeded!', duration: 3000 })
   } catch (error) {
@@ -3637,11 +3638,9 @@ const onCruiseSpeedInput = (event: Event): void => {
 const onCruiseSpeedChange = (event: Event): void => {
   const field = event.target as HTMLInputElement
   if (field.value === '' && !field.validity.badInput) localCruiseSpeed.value = null
-  if (localCruiseSpeed.value === null) {
-    logUserAction("Cleared the mission cruise speed to use the vehicle's own")
-    return
-  }
-  logUserAction(`Set the mission cruise speed to ${displayedCruiseSpeed.value} ${speedUnit.value}`)
+  const speed =
+    localCruiseSpeed.value === null ? "the vehicle's own" : `${displayedCruiseSpeed.value} ${speedUnit.value}`
+  logUserAction(`Set the mission cruise speed to ${speed}`)
 }
 
 // The tested speeds are quoted in m/s, so they are read out in whatever the cruise-speed field beside them takes.

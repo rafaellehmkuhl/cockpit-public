@@ -108,28 +108,22 @@ export const useMissionStore = defineStore('mission', () => {
       legacyCruiseSpeed.value = speed ?? shippedCruiseSpeed
     },
   })
-  // Seeded from the mission on the vehicle, so starting or resuming it after a reload or from another topside still
-  // re-commands its speed, and null when that mission leaves the vehicle on its own speed.
+  // Seeded from the mission on the vehicle, so starting it after a reload or from another topside re-commands its speed.
   // ponytail: a live slider change is in memory only, so a reload goes back to the mission's own speed.
-  const vehicleMissionCruiseSpeed = computed(() => {
-    const commands = vehicleMission.value?.[1]?.commands
-    return Array.isArray(commands) ? commandedCruiseSpeed(commands) : null
-  })
-  const cruiseSpeed = ref<number | null>(vehicleMissionCruiseSpeed.value)
-  watch(vehicleMissionCruiseSpeed, (speed) => {
-    cruiseSpeed.value = speed
-  })
-  // The stored mission can predate one another app uploaded since, so a switch to AUTO only re-commands its speed once
-  // this session has commanded a speed or rewritten that mission itself.
-  let cruiseSpeedIsCurrent = false
+  const cruiseSpeed = ref<number | null>(null)
+  watch(
+    () => commandedCruiseSpeed(vehicleMission.value?.[1]?.commands),
+    (speed) => (cruiseSpeed.value = speed),
+    { immediate: true }
+  )
   // Cruise speed of the mission being planned. Like plannedHomePosition, it only reaches the vehicle (and the stored
   // default) on upload, but the estimates have to follow it while it is edited.
-  const plannedCruiseSpeed = ref<number | null>(validCruiseSpeed(defaultCruiseSpeed.value))
+  const plannedCruiseSpeed = ref<number | null>(defaultCruiseSpeed.value)
   // Follows the stored default whether or not the planner is open, since the synced value can arrive at any time, but
   // leaves the speed of a mission already being planned alone.
   watch(defaultCruiseSpeed, (newDefault) => {
     if (hasLivePlanningMission(currentPlanningWaypoints, currentPlanningSurveys)) return
-    plannedCruiseSpeed.value = validCruiseSpeed(newDefault)
+    plannedCruiseSpeed.value = newDefault
   })
   const userLastMapTileProvider = useBlueOsStorage<MapTileProvider>(
     'cockpit-user-last-map-tile-provider',
@@ -546,7 +540,6 @@ export const useMissionStore = defineStore('mission', () => {
   const bumpVehicleMissionRevision = (wps: Waypoint[]): void => {
     vehicleMission.value = wps
     vehicleMissionRevision.value += 1
-    cruiseSpeedIsCurrent = true
   }
 
   /**
@@ -734,17 +727,20 @@ export const useMissionStore = defineStore('mission', () => {
 
   let didAutoEndCurrentRun = false
 
+  // Distinguishes a cruise speed the user actually asked for from the untouched default, so a vehicle running a
+  // mission that was never planned here keeps the speed its own parameters define.
+  let cruiseSpeedWasCommanded = false
+
   /**
    * Applies the active cruise speed to the vehicle as a live command.
    * @param {number | null} [speedMps] - Speed to apply; defaults to the current active cruise speed
    * @returns {Promise<void>}
    */
   const applyCruiseSpeed = async (speedMps: number | null = cruiseSpeed.value): Promise<void> => {
-    if (speedMps === null) return
     const speed = Number(speedMps)
     if (!Number.isFinite(speed) || speed <= 0) return
     cruiseSpeed.value = speed
-    cruiseSpeedIsCurrent = true
+    cruiseSpeedWasCommanded = true
     if (!mainVehicleStore.isVehicleOnline) return
     await mainVehicleStore.setCruiseSpeed(speed)
   }
@@ -755,7 +751,7 @@ export const useMissionStore = defineStore('mission', () => {
   watch(
     () => mainVehicleStore.mode,
     (newMode) => {
-      if (newMode !== 'AUTO' || cruiseSpeed.value === null || !cruiseSpeedIsCurrent) return
+      if (newMode !== 'AUTO' || !cruiseSpeedWasCommanded) return
       applyCruiseSpeed().catch((err) => console.error('Failed to re-apply cruise speed on AUTO mode:', err))
     }
   )
@@ -818,8 +814,7 @@ export const useMissionStore = defineStore('mission', () => {
     (wps) => persistDraft(wps),
     { deep: true }
   )
-  // Clearing the draft is left to the waypoint watcher, since a speed synced in before the planner restores the draft
-  // finds it empty.
+  // Clearing is left to the waypoint watcher, as a speed synced in before the draft is restored finds it empty.
   watch(plannedCruiseSpeed, () => {
     if (!hasLivePlanningMission(currentPlanningWaypoints, currentPlanningSurveys)) return
     persistDraft([...currentPlanningWaypoints])
