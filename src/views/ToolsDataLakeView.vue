@@ -248,7 +248,7 @@ import BaseConfigurationView from './BaseConfigurationView.vue'
 
 const interfaceStore = useAppInterfaceStore()
 
-type VariableSource = 'Cockpit internal' | 'User defined'
+type VariableSource = 'Cockpit internal' | 'External' | 'User defined'
 
 /**
  * DataLakeVariable with source type
@@ -392,7 +392,9 @@ const searchQuery = ref('')
  * @returns {VariableSource} Source type
  */
 const getVariableSource = (id: string): VariableSource => {
-  return isSystemOwnedDataLakeVariable(id) ? 'Cockpit internal' : 'User defined'
+  if (!isSystemOwnedDataLakeVariable(id)) return 'User defined'
+  // Cockpit creates these on behalf of outside suppliers (generic WebSockets, serial GNSS devices).
+  return id.startsWith('external/') ? 'External' : 'Cockpit internal'
 }
 
 const throttledSearchQuery = useThrottle(searchQuery, 300, true, true)
