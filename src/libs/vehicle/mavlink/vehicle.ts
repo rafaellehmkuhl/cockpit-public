@@ -1725,7 +1725,7 @@ export abstract class MAVLinkVehicle<Modes> extends Vehicle.AbstractVehicle<Mode
     Object.values(this.preDefinedDataLakeVariables).forEach((variable) => {
       if (getDataLakeVariableInfo(variable.id) === undefined) {
         // @ts-ignore: The type is right, only being incorrectly inferred by TS
-        createDataLakeVariable({ ...variable, persistent: false, persistValue: false })
+        createDataLakeVariable({ ...variable, persistent: false, persistValue: false, source: 'MAVLink' })
       }
     })
 
