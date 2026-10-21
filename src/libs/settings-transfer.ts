@@ -179,6 +179,30 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.length > 0
 
 /**
+ * Checks a new username against the rules for settings users
+ * @param {string} username - The username, already slugified
+ * @returns {true | string} True when valid, otherwise the reason it is not, to be shown to the user
+ */
+export const validateUsername = (username: string): true | string => {
+  if (username.includes(' ')) {
+    return 'Username cannot contain spaces.'
+  } else if (username.toLowerCase().includes('cockpit')) {
+    return 'Username cannot contain "cockpit" as it is reserved for internal use.'
+  } else if (username.toLowerCase().includes('fallback')) {
+    return 'Username cannot contain "fallback" as it is reserved for internal use.'
+  } else if (username.length < 3) {
+    return 'Username must be at least 3 characters long.'
+  } else if (username.length > 16) {
+    return 'Username must be at most 16 characters long.'
+  } else if (!username.match(/^[a-zA-Z0-9_.-]+$/)) {
+    return 'Username can only contain letters, numbers, and the following characters: _ - .'
+  } else if (username.toLowerCase() !== username) {
+    return 'Username must be lowercase.'
+  }
+  return true
+}
+
+/**
  * Name to show people for a settings user
  * @param {string} user - The user ID
  * @returns {string} The display name
