@@ -283,9 +283,15 @@
                 </v-btn>
               </template>
             </v-tooltip>
-            <v-tooltip location="top" text="Save config file">
+            <v-tooltip location="top" text="Export settings to a file">
               <template #activator="{ props: tooltipProps }">
-                <v-btn icon variant="text" class="bg-transparent" v-bind="tooltipProps" @click="downloadConfigFile">
+                <v-btn
+                  icon
+                  variant="text"
+                  class="bg-transparent"
+                  v-bind="tooltipProps"
+                  @click="showExportDialog = true"
+                >
                   <v-icon>mdi-download</v-icon>
                 </v-btn>
               </template>
@@ -302,11 +308,13 @@
       </v-card-actions>
     </v-card>
   </v-dialog>
+  <SettingsExportDialog v-model="showExportDialog" />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
+import SettingsExportDialog from '@/components/configuration/SettingsExportDialog.vue'
 import { useInteractionDialog } from '@/composables/interactionDialog'
 import { useSnackbar } from '@/composables/snackbar'
 import { settingsManager } from '@/libs/settings-management'
@@ -314,7 +322,6 @@ import { usernameLabel, vehicleLabel } from '@/libs/settings-transfer'
 import { isEqual } from '@/libs/utils'
 import { reloadCockpitAndWarnUser } from '@/libs/utils-vue'
 import { useAppInterfaceStore } from '@/stores/appInterface'
-import { useMissionStore } from '@/stores/mission'
 import { Settings } from '@/types/general'
 import {
   cockpitLastConnectedUserKey,
@@ -360,7 +367,6 @@ const emits = defineEmits(['update:openConfigDialog'])
 
 const { showDialog, closeDialog } = useInteractionDialog()
 const { openSnackbar } = useSnackbar()
-const missionStore = useMissionStore()
 const interfaceStore = useAppInterfaceStore()
 
 const openConfigDialog = ref(props.openConfigDialog || false)
@@ -389,6 +395,7 @@ const v2WriteWaitIntervalMs = 100
 const localSyncedSettings = ref<LocalSyncedSettings>({})
 const localStorageSnapshot = ref<Settings>({})
 const vehicleNames = ref<Record<string, string>>({})
+const showExportDialog = ref(false)
 
 const vehicleTitle = (vehicleId: string): string => vehicleLabel(vehicleId, vehicleNames.value)
 
@@ -658,26 +665,6 @@ const cancelJsonEditing = (): void => {
     inlineJsonEditing[key] = false
   })
   JsonEditError.value = false
-}
-
-const downloadConfigFile = (): void => {
-  logUserAction('Exported Cockpit settings to file')
-  const exportedData: Settings = {}
-  settingsArray.value.forEach((row) => {
-    exportedData[row.setting] = editedValues[row.originalKey]
-  })
-  const dataStr = JSON.stringify(exportedData, null, 2)
-  const blob = new Blob([dataStr], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  const username = missionStore.username !== 'null' ? missionStore.username : 'unnamed'
-  const filename = `${username}_config.json`
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
 }
 
 const uploadConfigFile = (): void => {
