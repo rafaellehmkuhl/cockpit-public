@@ -6,6 +6,7 @@ import {
   compareSettings,
   parseSettingsFile,
   settingValueDiff,
+  userCopyWrites,
 } from '@/libs/settings-transfer'
 import type { LocalSyncedSettings } from '@/types/settings-management'
 
@@ -185,5 +186,15 @@ describe('buildImportedPackage', () => {
       'cockpit-replace': { epochLastChangedLocally: 100, value: 'new' },
       'cockpit-new': { epochLastChangedLocally: 100, value: null },
     })
+  })
+})
+
+describe('userCopyWrites', () => {
+  test('copies every vehicle of the source user, keeping timestamps, without sharing objects', () => {
+    const writes = userCopyWrites(local, 'rafael', 'joao')
+
+    expect(writes).toEqual([{ userId: 'joao', vehicleId: 'vehicle-a', settings: local.rafael['vehicle-a'] }])
+    expect(writes[0].settings).not.toBe(local.rafael['vehicle-a'])
+    expect(userCopyWrites(local, 'nobody', 'joao')).toEqual([])
   })
 })

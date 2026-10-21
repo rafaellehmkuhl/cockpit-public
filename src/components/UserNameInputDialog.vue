@@ -92,6 +92,18 @@
               :error-messages="validationError"
               @keyup.enter="saveUserName"
             />
+            <v-select
+              v-model="startFrom"
+              :items="startFromOptions"
+              label="Start with the settings of"
+              variant="filled"
+              density="compact"
+              theme="dark"
+              class="w-[50%] mx-4"
+              :hint="startFromHint"
+              persistent-hint
+              @update:model-value="onStartFromChanged"
+            />
           </div>
         </div>
       </div>
@@ -107,7 +119,8 @@ import { useInteractionDialog } from '@/composables/interactionDialog'
 import { openSnackbar } from '@/composables/snackbar'
 import { deleteUsernameOnBlueOS, getSettingsUsernamesFromBlueOS } from '@/libs/blueos'
 import { settingsManager } from '@/libs/settings-management'
-import { validateUsername } from '@/libs/settings-transfer'
+import { userCopyWrites, usernameLabel, validateUsername } from '@/libs/settings-transfer'
+import { reloadCockpitAndWarnUser } from '@/libs/utils-vue'
 import { useMainVehicleStore } from '@/stores/mainVehicle'
 import { useMissionStore } from '@/stores/mission'
 
@@ -130,6 +143,20 @@ const isLoading = ref(true)
 const isOnEditMode = ref(false)
 const currentVehicleName = ref<string | undefined>(undefined)
 const blueOsLoadState = ref<BlueOsLoadState>('idle')
+
+const startFromDefaults = '\u0000defaults'
+const localUsers = Object.keys(settingsManager.getLocalSettings()).sort()
+const startFrom = ref(
+  localUsers.includes(missionStore.username) ? missionStore.username : localUsers[0] ?? startFromDefaults
+)
+const startFromOptions = [
+  ...localUsers.map((user) => ({ title: usernameLabel(user), value: user })),
+  { title: 'Cockpit defaults', value: startFromDefaults },
+]
+const startFromHint = computed(() => {
+  if (startFrom.value === startFromDefaults) return 'Cockpit restarts to load the default settings.'
+  return `A copy is made, and '${usernameLabel(startFrom.value)}' keeps its own settings.`
+})
 
 const deleteUser = async (username: string): Promise<void> => {
   if (username === missionStore.username) {
@@ -285,6 +312,24 @@ const localOnlyNotice = computed(() => {
   return ''
 })
 
+const onStartFromChanged = (value: string): void => {
+  const source = value === startFromDefaults ? 'Cockpit defaults' : `the settings of '${value}'`
+  logUserAction(`Chose to start the new user from ${source}`)
+}
+
+// Seeding a name that already exists would overwrite that user's own settings, so an existing user keeps them.
+const seedNewUserSettings = (username: string): void => {
+  if (usernamesStoredOnBlueOS.value?.includes(username)) {
+    openSnackbar({ message: `'${username}' already exists, so its own settings were kept.`, variant: 'info' })
+    return
+  }
+  if (startFrom.value === startFromDefaults) {
+    settingsManager.startUserFromDefaultsOnNextLaunch(username)
+    return
+  }
+  settingsManager.writeSettingsPackages(userCopyWrites(settingsManager.getLocalSettings(), startFrom.value, username))
+}
+
 const saveUserName = (): void => {
   const slugifiedUsername = slugify(newUsername.value, { lower: true })
   const usernameValidation = validateUsername(slugifiedUsername)
@@ -295,8 +340,13 @@ const saveUserName = (): void => {
   }
   newUsername.value = slugifiedUsername
   logUserAction(`Created and selected new user '${slugifiedUsername}'`)
+  const isNewUser = !usernamesStoredOnBlueOS.value?.includes(slugifiedUsername)
+  seedNewUserSettings(slugifiedUsername)
   closeDialog()
   emit('confirmed', newUsername.value)
+  // ponytail: settings changed during the second before the restart land on the new user with real timestamps.
+  // Resetting loaded settings to their defaults in place would remove both the restart and this window.
+  if (isNewUser && startFrom.value === startFromDefaults) reloadCockpitAndWarnUser(1000)
 }
 
 const inputDialogActions = [

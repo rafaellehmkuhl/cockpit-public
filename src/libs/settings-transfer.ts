@@ -3,6 +3,7 @@ import { diffLinesUnified } from 'jest-diff'
 import {
   type LocalSyncedSettings,
   type SettingsPackage,
+  type SettingsPackageWrite,
   cockpitLastConnectedUserKey,
   cockpitLastConnectedVehicleKey,
   cockpitVehicleNamesKey,
@@ -399,6 +400,25 @@ export const settingValueDiff = (current: unknown, incoming: unknown): SettingDi
   return unified.split('\n').map((line) => ({
     kind: kindByIndicator[line[0]] ?? 'same',
     text: line[0] === '@' ? '…' : line.slice(2),
+  }))
+}
+
+/**
+ * Copies every vehicle's settings of one user to another, keeping when each setting last changed
+ * @param {LocalSyncedSettings} local - The local synced settings
+ * @param {string} fromUser - The user to copy from
+ * @param {string} toUser - The user to copy to
+ * @returns {SettingsPackageWrite[]} One write per vehicle the source user has settings for
+ */
+export const userCopyWrites = (
+  local: LocalSyncedSettings,
+  fromUser: string,
+  toUser: string
+): SettingsPackageWrite[] => {
+  return Object.entries(local[fromUser] ?? {}).map(([vehicleId, settings]) => ({
+    userId: toUser,
+    vehicleId,
+    settings: { ...settings },
   }))
 }
 

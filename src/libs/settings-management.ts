@@ -340,6 +340,16 @@ export class SettingsManager {
   }
 
   /**
+   * Makes a new user start from Cockpit's defaults on the next launch. Settings already loaded in the running app
+   * cannot be reset in place, so Cockpit has to be restarted after this.
+   * @param {string} userId - The new user
+   */
+  public startUserFromDefaultsOnNextLaunch = (userId: string): void => {
+    this.setLocalSettingsForUserAndVehicle(userId, this.currentVehicleId, {})
+    this.saveLastConnectedUser(userId)
+  }
+
+  /**
    * Registers a listener for local settings changes
    * @param {string} key - The key of the setting to listen for
    * @param {SettingsListener} callback - The callback to call when the setting changes
