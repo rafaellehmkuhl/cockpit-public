@@ -276,9 +276,15 @@
               </template>
             </v-text-field>
             <v-divider vertical class="mr-6 my-2" />
-            <v-tooltip location="top" text="Upload and apply config file">
+            <v-tooltip location="top" text="Import settings from a file">
               <template #activator="{ props: tooltipProps }">
-                <v-btn icon variant="text" class="bg-transparent" v-bind="tooltipProps" @click="uploadConfigFile">
+                <v-btn
+                  icon
+                  variant="text"
+                  class="bg-transparent"
+                  v-bind="tooltipProps"
+                  @click="showImportDialog = true"
+                >
                   <v-icon>mdi-upload-outline</v-icon>
                 </v-btn>
               </template>
@@ -309,12 +315,14 @@
     </v-card>
   </v-dialog>
   <SettingsExportDialog v-model="showExportDialog" />
+  <SettingsImportDialog v-model="showImportDialog" />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 import SettingsExportDialog from '@/components/configuration/SettingsExportDialog.vue'
+import SettingsImportDialog from '@/components/configuration/SettingsImportDialog.vue'
 import { useInteractionDialog } from '@/composables/interactionDialog'
 import { useSnackbar } from '@/composables/snackbar'
 import { settingsManager } from '@/libs/settings-management'
@@ -396,6 +404,7 @@ const localSyncedSettings = ref<LocalSyncedSettings>({})
 const localStorageSnapshot = ref<Settings>({})
 const vehicleNames = ref<Record<string, string>>({})
 const showExportDialog = ref(false)
+const showImportDialog = ref(false)
 
 const vehicleTitle = (vehicleId: string): string => vehicleLabel(vehicleId, vehicleNames.value)
 
@@ -597,10 +606,6 @@ const localStorageValueToString = (value: any): string => {
   return JSON.stringify(value)
 }
 
-// Suppresses per-setting change logs while a whole config file is being applied, so an import emits one
-// summary line instead of one line per changed key.
-let isApplyingImportedConfig = false
-
 const commitChanges = async (item: SettingsRow): Promise<void> => {
   if (saving[item.originalKey]) return
   const editedValue = editedValues[item.originalKey]
@@ -627,7 +632,7 @@ const commitChanges = async (item: SettingsRow): Promise<void> => {
     }
     editing[item.originalKey] = false
     userSettings.value[item.originalKey] = committedValue
-    if (!isApplyingImportedConfig) logUserAction(`Changed setting '${displaySettingName(item)}'`)
+    logUserAction(`Changed setting '${displaySettingName(item)}'`)
   } catch (error: any) {
     editedValues[item.originalKey] = previousValue
     openSnackbar({
@@ -665,52 +670,6 @@ const cancelJsonEditing = (): void => {
     inlineJsonEditing[key] = false
   })
   JsonEditError.value = false
-}
-
-const uploadConfigFile = (): void => {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'application/json'
-  input.onchange = (event: Event) => {
-    const file = (event.target as HTMLInputElement).files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = async (e: ProgressEvent<FileReader>) => {
-      try {
-        const text = e.target?.result as string
-        const json = JSON.parse(text)
-        if (!json || typeof json !== 'object') {
-          openSnackbar({
-            message: 'Invalid configuration file: content is not an object.',
-            variant: 'warning',
-            duration: 5000,
-          })
-          return
-        }
-        isApplyingImportedConfig = true
-        try {
-          for (const row of settingsArray.value) {
-            if (!(row.setting in json)) continue
-            editedValues[row.originalKey] = json[row.setting]
-            await commitChanges(row)
-          }
-        } finally {
-          isApplyingImportedConfig = false
-        }
-        logUserAction('Imported Cockpit settings from file')
-        openSnackbar({ message: 'Configuration file applied successfully.', variant: 'success', duration: 5000 })
-      } catch (error: any) {
-        console.error('Error parsing configuration file: ' + error.message)
-        openSnackbar({
-          message: 'Error parsing configuration file: ' + error.message,
-          variant: 'error',
-          duration: 5000,
-        })
-      }
-    }
-    reader.readAsText(file)
-  }
-  input.click()
 }
 
 const resetAllCockpitSettings = (): void => {
