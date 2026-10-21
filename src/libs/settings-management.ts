@@ -18,6 +18,7 @@ import {
   SettingsListener,
   SettingsListeners,
   SettingsPackage,
+  SettingsPackageWrite,
   UserChangedEvent,
   UserSettings,
   vehicleIdKey,
@@ -308,6 +309,34 @@ export class SettingsManager {
     }
 
     return localSettings[userId][vehicleId][key].value
+  }
+
+  /**
+   * Replaces the whole settings package of several user and vehicle combinations at once. Unlike `setKeyValue`, the
+   * given IDs are used as they are, so the fallback user and vehicle can be targeted too. Packages for the connected
+   * vehicle are sent to it right away; the others are synced when their vehicle next connects.
+   * @param {SettingsPackageWrite[]} writes - The packages to write
+   */
+  public writeSettingsPackages = async (
+    writes: SettingsPackageWrite[]
+  ): Promise<void> => {
+    if (writes.length === 0) return
+    const localSettings = this.getLocalSettings()
+    writes.forEach(({ userId, vehicleId, settings }) => {
+      localSettings[userId] = { ...localSettings[userId], [vehicleId]: settings }
+    })
+    this.setLocalSettings(localSettings)
+    this.notifyAllListenersAboutSettingsChange()
+
+    if (!this.hasVehicleAddress()) return
+    for (const { userId, vehicleId, settings } of writes) {
+      if (vehicleId !== this.currentVehicleId) continue
+      try {
+        await this.pushSettingsToVehicleUpdateQueue(userId, vehicleId, this.currentVehicleAddress, settings)
+      } catch (error) {
+        console.error('[SettingsManager]', `Could not send settings of user '${userId}' to vehicle '${vehicleId}'.`, error)
+      }
+    }
   }
 
   /**

@@ -28,6 +28,24 @@ export type CockpitSetting = {
 export type SettingsPackage = Record<string, CockpitSetting>
 
 /**
+ * The whole settings package of one user on one vehicle, to be written at once
+ */
+export interface SettingsPackageWrite {
+  /**
+   * The user the settings belong to
+   */
+  userId: string
+  /**
+   * The vehicle the settings belong to
+   */
+  vehicleId: string
+  /**
+   * The settings package that replaces the current one
+   */
+  settings: SettingsPackage
+}
+
+/**
  * UserSettings is a map with the settings of different vehicles for a single user.
  * The keys are the vehicle ids and the values are the settings for that vehicle.
  * It's how the settings are stored on the top-side device (Cockpit).

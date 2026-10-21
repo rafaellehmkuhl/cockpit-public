@@ -98,3 +98,20 @@ test('notifies listeners when another tab clears a setting with null', () => {
 
   expect(changed).toHaveBeenCalledWith(newSetting)
 })
+
+test('writes several settings packages at once and notifies only for the current user and vehicle', async () => {
+  const changed = vi.fn()
+  manager.registerListener('cockpit-scale', changed)
+  const newSetting = { epochLastChangedLocally: 3, value: { zoom: 3 } }
+
+  await manager.writeSettingsPackages([
+    { userId: manager.currentUsername, vehicleId: manager.currentVehicleId, settings: { 'cockpit-scale': newSetting } },
+    { userId: 'fallback-user', vehicleId: 'other-vehicle', settings: { 'cockpit-other': newSetting } },
+  ])
+
+  const settings: LocalSyncedSettings = JSON.parse(localStorage.getItem(localSyncedSettingsKey)!)
+  expect(settings[manager.currentUsername][manager.currentVehicleId]).toEqual({ 'cockpit-scale': newSetting })
+  expect(settings['fallback-user']['other-vehicle']).toEqual({ 'cockpit-other': newSetting })
+  expect(changed).toHaveBeenCalledTimes(1)
+  expect(changed).toHaveBeenCalledWith(newSetting)
+})
