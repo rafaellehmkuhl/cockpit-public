@@ -39,7 +39,7 @@
             <div class="flex align-center justify-center w-full flex-wrap mb-6" :class="{ 'mb-12': isOnEditMode }">
               <div>
                 <v-btn
-                  v-for="username in usernamesStoredOnBlueOS"
+                  v-for="username in listedUsernames"
                   :key="username"
                   variant="flat"
                   class="relative bg-[#FFFFFF18] m-2"
@@ -121,8 +121,10 @@ import { deleteUsernameOnBlueOS, getSettingsUsernamesFromBlueOS } from '@/libs/b
 import { settingsManager } from '@/libs/settings-management'
 import { userCopyWrites, usernameLabel, validateUsername } from '@/libs/settings-transfer'
 import { reloadCockpitAndWarnUser } from '@/libs/utils-vue'
+import { useAppInterfaceStore } from '@/stores/appInterface'
 import { useMainVehicleStore } from '@/stores/mainVehicle'
 import { useMissionStore } from '@/stores/mission'
+import { fallbackUsername } from '@/types/settings-management'
 
 import InteractionDialog from './InteractionDialog.vue'
 
@@ -130,6 +132,7 @@ const emit = defineEmits(['confirmed', 'dismissed'])
 
 const missionStore = useMissionStore()
 const mainVehicleStore = useMainVehicleStore()
+const interfaceStore = useAppInterfaceStore()
 const { showDialog, closeDialog } = useInteractionDialog()
 
 type BlueOsLoadState = 'idle' | 'loading' | 'loaded' | 'failed' | 'offline'
@@ -298,7 +301,12 @@ watch(
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleEsc)
 })
-const isUsernamesEmpty = computed(() => !usernamesStoredOnBlueOS.value || usernamesStoredOnBlueOS.value.length === 0)
+// The fallback user only holds what was set before anyone was named, so it is listed in pirate mode only.
+const listedUsernames = computed(() => {
+  const usernames = usernamesStoredOnBlueOS.value ?? []
+  return interfaceStore.pirateMode ? usernames : usernames.filter((username) => username !== fallbackUsername)
+})
+const isUsernamesEmpty = computed(() => listedUsernames.value.length === 0)
 const dialogTitle = computed(() =>
   currentVehicleName.value ? `Manage users on: ${currentVehicleName.value}` : 'Manage users'
 )

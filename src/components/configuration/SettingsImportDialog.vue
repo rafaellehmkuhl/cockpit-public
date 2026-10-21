@@ -182,6 +182,7 @@ import {
   type SettingsComparison,
   buildImportedPackage,
   compareSettings,
+  hideFallbackEntry,
   listSettingsPairs,
   parseSettingsFile,
   usernameLabel,
@@ -190,7 +191,13 @@ import {
 } from '@/libs/settings-transfer'
 import { reloadCockpitAndWarnUser } from '@/libs/utils-vue'
 import { useAppInterfaceStore } from '@/stores/appInterface'
-import type { LocalSyncedSettings, SettingsPackage, SettingsPackageWrite } from '@/types/settings-management'
+import {
+  type LocalSyncedSettings,
+  type SettingsPackage,
+  type SettingsPackageWrite,
+  fallbackUsername,
+  fallbackVehicleId,
+} from '@/types/settings-management'
 
 type ParsedProfile = ParsedSettingsFile['profiles'][number]
 
@@ -333,7 +340,8 @@ const profileTitle = (profile: ParsedProfile): string => {
 
 const userOptions = (profile: ParsedProfile): SelectOption[] => {
   const localUsers = Object.keys(localSettings.value)
-  const users = [...new Set([...localUsers, ...(profile.user ? [profile.user] : [])])].sort()
+  const listedUsers = interfaceStore.pirateMode ? localUsers : hideFallbackEntry(localUsers, fallbackUsername)
+  const users = [...new Set([...listedUsers, ...(profile.user ? [profile.user] : [])])].sort()
   const options = users.map((user) => {
     const suffix = localUsers.includes(user) ? '' : ' (new on this computer)'
     return { title: `${usernameLabel(user)}${suffix}`, value: user }
@@ -342,7 +350,9 @@ const userOptions = (profile: ParsedProfile): SelectOption[] => {
 }
 
 const vehicleOptions = (profile: ParsedProfile): SelectOption[] => {
-  const ids = [...new Set([...knownVehicleIds.value, ...(profile.vehicleId ? [profile.vehicleId] : [])])]
+  const known = knownVehicleIds.value
+  const listedVehicles = interfaceStore.pirateMode ? known : hideFallbackEntry(known, fallbackVehicleId)
+  const ids = [...new Set([...listedVehicles, ...(profile.vehicleId ? [profile.vehicleId] : [])])]
   const names = { ...(profile.vehicleId && profile.vehicleName ? { [profile.vehicleId]: profile.vehicleName } : {}) }
   return ids.map((id) => {
     const suffix = knownVehicleIds.value.includes(id) ? '' : ' (not seen on this computer yet)'

@@ -326,7 +326,7 @@ import SettingsImportDialog from '@/components/configuration/SettingsImportDialo
 import { useInteractionDialog } from '@/composables/interactionDialog'
 import { useSnackbar } from '@/composables/snackbar'
 import { settingsManager } from '@/libs/settings-management'
-import { usernameLabel, vehicleLabel } from '@/libs/settings-transfer'
+import { hideFallbackEntry, usernameLabel, vehicleLabel } from '@/libs/settings-transfer'
 import { isEqual } from '@/libs/utils'
 import { reloadCockpitAndWarnUser } from '@/libs/utils-vue'
 import { useAppInterfaceStore } from '@/stores/appInterface'
@@ -334,6 +334,8 @@ import { Settings } from '@/types/general'
 import {
   cockpitLastConnectedUserKey,
   cockpitLastConnectedVehicleKey,
+  fallbackUsername,
+  fallbackVehicleId,
   localOldStyleSettingsKey,
   LocalSyncedSettings,
   localSyncedSettingsKey,
@@ -408,10 +410,14 @@ const showImportDialog = ref(false)
 
 const vehicleTitle = (vehicleId: string): string => vehicleLabel(vehicleId, vehicleNames.value)
 
-const availableUsers = computed<string[]>(() => Object.keys(localSyncedSettings.value).sort())
-const availableVehicles = computed<string[]>(() =>
-  Object.keys(localSyncedSettings.value[selectedUserId.value] ?? {}).sort()
-)
+const availableUsers = computed<string[]>(() => {
+  const users = Object.keys(localSyncedSettings.value).sort()
+  return interfaceStore.pirateMode ? users : hideFallbackEntry(users, fallbackUsername)
+})
+const availableVehicles = computed<string[]>(() => {
+  const vehicles = Object.keys(localSyncedSettings.value[selectedUserId.value] ?? {}).sort()
+  return interfaceStore.pirateMode ? vehicles : hideFallbackEntry(vehicles, fallbackVehicleId)
+})
 const selectedV2Package = computed<SettingsPackage>(
   () => localSyncedSettings.value[selectedUserId.value]?.[selectedVehicleId.value] ?? {}
 )

@@ -4,6 +4,7 @@ import {
   buildImportedPackage,
   buildSettingsExport,
   compareSettings,
+  hideFallbackEntry,
   parseSettingsFile,
   settingValueDiff,
   userCopyWrites,
@@ -196,5 +197,12 @@ describe('userCopyWrites', () => {
     expect(writes).toEqual([{ userId: 'joao', vehicleId: 'vehicle-a', settings: local.rafael['vehicle-a'] }])
     expect(writes[0].settings).not.toBe(local.rafael['vehicle-a'])
     expect(userCopyWrites(local, 'nobody', 'joao')).toEqual([])
+  })
+})
+
+describe('hideFallbackEntry', () => {
+  test('drops the fallback only when real entries exist', () => {
+    expect(hideFallbackEntry(['fallback-vehicle', 'vehicle-a'], 'fallback-vehicle')).toEqual(['vehicle-a'])
+    expect(hideFallbackEntry(['fallback-vehicle'], 'fallback-vehicle')).toEqual(['fallback-vehicle'])
   })
 })

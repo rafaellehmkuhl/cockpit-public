@@ -226,6 +226,18 @@ export const vehicleLabel = (vehicleId: string, vehicleNames: Record<string, str
 }
 
 /**
+ * Drops the fallback user or vehicle from a list when real ones exist, since it only holds what was set before a
+ * user was named or a vehicle connected
+ * @param {string[]} ids - User or vehicle IDs
+ * @param {string} fallbackId - The fallback user or vehicle ID
+ * @returns {string[]} The IDs without the fallback, or all of them when the fallback is the only one
+ */
+export const hideFallbackEntry = (ids: string[], fallbackId: string): string[] => {
+  const realIds = ids.filter((id) => id !== fallbackId)
+  return realIds.length > 0 ? realIds : ids
+}
+
+/**
  * Lists every user and vehicle combination that has settings on this computer
  * @param {LocalSyncedSettings} local - The local synced settings
  * @returns {UserVehiclePair[]} The combinations, sorted by user then vehicle

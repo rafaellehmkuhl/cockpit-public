@@ -76,13 +76,14 @@ import { settingsManager } from '@/libs/settings-management'
 import {
   type UserVehiclePair,
   buildSettingsExport,
+  hideFallbackEntry,
   listSettingsPairs,
   readMachineSettings,
   usernameLabel,
   vehicleLabel,
 } from '@/libs/settings-transfer'
 import { useAppInterfaceStore } from '@/stores/appInterface'
-import type { LocalSyncedSettings } from '@/types/settings-management'
+import { type LocalSyncedSettings, fallbackUsername, fallbackVehicleId } from '@/types/settings-management'
 
 const interfaceStore = useAppInterfaceStore()
 const { openSnackbar } = useSnackbar()
@@ -94,7 +95,13 @@ const vehicleNames = ref<Record<string, string>>({})
 const selectedPairKeys = ref<string[]>([])
 const includeMachineSettings = ref(false)
 
-const pairs = computed(() => listSettingsPairs(localSettings.value))
+const pairs = computed(() => {
+  const allPairs = listSettingsPairs(localSettings.value)
+  if (interfaceStore.pirateMode) return allPairs
+  const users = hideFallbackEntry([...new Set(allPairs.map((pair) => pair.user))], fallbackUsername)
+  const vehicles = hideFallbackEntry([...new Set(allPairs.map((pair) => pair.vehicleId))], fallbackVehicleId)
+  return allPairs.filter((pair) => users.includes(pair.user) && vehicles.includes(pair.vehicleId))
+})
 const users = computed(() => [...new Set(pairs.value.map((pair) => pair.user))])
 const canExport = computed(() => selectedPairKeys.value.length > 0 || includeMachineSettings.value)
 
