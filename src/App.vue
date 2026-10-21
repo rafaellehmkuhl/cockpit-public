@@ -145,6 +145,7 @@ import VehicleDefaultsJoystickImportModal from '@/components/vehicle-defaults/Ve
 import VehicleDefaultsViewsImportModal from '@/components/vehicle-defaults/VehicleDefaultsViewsImportModal.vue'
 import VehicleDiscoveryDialog from '@/components/VehicleDiscoveryDialog.vue'
 import VideoLibraryModal from '@/components/VideoLibraryModal.vue'
+import { useUnnamedUserReminder } from '@/composables/useUnnamedUserReminder'
 import {
   availableCockpitActions,
   registerActionCallback,
@@ -252,6 +253,9 @@ useSnapshotStore()
 // Listen for `vehicle-sync-complete` events to auto-import vehicle-type defaults or open the
 // VehicleDefaultsAutoImportModal when the user still needs to make a decision.
 useVehicleDefaultsAutoImport()
+
+// Ask for a name once settings are synced, when nobody on this computer or vehicle has set one yet.
+useUnnamedUserReminder()
 
 // Upload custom map tile archives imported while offline to the vehicle once it comes online.
 useCustomTileProviderVehicleSync()
