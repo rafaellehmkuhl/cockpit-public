@@ -6,6 +6,7 @@ export const localSyncedSettingsKey = 'cockpit-settings-v2'
 export const cockpitLastConnectedVehicleKey = 'cockpit-last-connected-vehicle-id'
 export const cockpitLastConnectedUserKey = 'cockpit-last-connected-user'
 export const vehicleIdKey = 'cockpit-vehicle-id'
+export const cockpitVehicleNamesKey = 'cockpit-vehicle-names'
 export const fallbackUsername = 'fallback-user'
 export const fallbackVehicleId = 'fallback-vehicle'
 

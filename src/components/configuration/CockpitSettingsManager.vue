@@ -17,6 +17,7 @@
                 <v-select
                   v-model="selectedUserId"
                   :items="availableUsers"
+                  :item-title="usernameLabel"
                   label="User"
                   density="compact"
                   variant="outlined"
@@ -27,6 +28,7 @@
                 <v-select
                   v-model="selectedVehicleId"
                   :items="availableVehicles"
+                  :item-title="vehicleTitle"
                   label="Vehicle"
                   density="compact"
                   variant="outlined"
@@ -308,6 +310,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useInteractionDialog } from '@/composables/interactionDialog'
 import { useSnackbar } from '@/composables/snackbar'
 import { settingsManager } from '@/libs/settings-management'
+import { usernameLabel, vehicleLabel } from '@/libs/settings-transfer'
 import { isEqual } from '@/libs/utils'
 import { reloadCockpitAndWarnUser } from '@/libs/utils-vue'
 import { useAppInterfaceStore } from '@/stores/appInterface'
@@ -385,6 +388,9 @@ const v2WriteWaitIntervalMs = 100
 
 const localSyncedSettings = ref<LocalSyncedSettings>({})
 const localStorageSnapshot = ref<Settings>({})
+const vehicleNames = ref<Record<string, string>>({})
+
+const vehicleTitle = (vehicleId: string): string => vehicleLabel(vehicleId, vehicleNames.value)
 
 const availableUsers = computed<string[]>(() => Object.keys(localSyncedSettings.value).sort())
 const availableVehicles = computed<string[]>(() =>
@@ -559,6 +565,7 @@ const waitForV2ValueToPersist = async (
 const loadUserSettings = (): void => {
   localStorageSnapshot.value = readLocalStorageSnapshot()
   localSyncedSettings.value = readSyncedSettings()
+  vehicleNames.value = settingsManager.getVehicleNames()
   isLoaded.value = true
 }
 

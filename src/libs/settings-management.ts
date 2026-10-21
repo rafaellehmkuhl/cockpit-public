@@ -6,6 +6,7 @@ import {
   cockpitLastConnectedUserKey,
   cockpitLastConnectedVehicleKey,
   CockpitSetting,
+  cockpitVehicleNamesKey,
   fallbackUsername,
   fallbackVehicleId,
   KeyValueVehicleUpdateQueue,
@@ -27,7 +28,7 @@ import {
   VehicleSettings,
 } from '@/types/settings-management'
 
-import { getKeyDataFromCockpitVehicleStorage, setKeyDataOnCockpitVehicleStorage } from './blueos'
+import { getKeyDataFromCockpitVehicleStorage, getVehicleName, setKeyDataOnCockpitVehicleStorage } from './blueos'
 import { deserialize, isEqual, sleep, tryACoupleOfTimes } from './utils'
 
 const nullValue = 'null'
@@ -443,6 +444,31 @@ export class SettingsManager {
   private saveLastConnectedVehicle = (vehicleId: string): void => {
     console.log('[SettingsManager]', 'Saving last connected vehicle:', vehicleId)
     this.storage.setItem(cockpitLastConnectedVehicleKey, vehicleId)
+  }
+
+  /**
+   * Gets the names of the vehicles this computer has connected to, so their IDs can be shown to people
+   * @returns {Record<string, string>} The vehicle names, keyed by vehicle ID
+   */
+  public getVehicleNames = (): Record<string, string> => {
+    const storedNames = this.storage.getItem(cockpitVehicleNamesKey)
+    if (!storedNames) return {}
+    try {
+      const names = JSON.parse(storedNames)
+      return names && typeof names === 'object' ? names : {}
+    } catch {
+      return {}
+    }
+  }
+
+  private saveVehicleName = async (vehicleAddress: string, vehicleId: string): Promise<void> => {
+    try {
+      const name = (await getVehicleName(vehicleAddress)).trim()
+      if (!name || this.getVehicleNames()[vehicleId] === name) return
+      this.storage.setItem(cockpitVehicleNamesKey, JSON.stringify({ ...this.getVehicleNames(), [vehicleId]: name }))
+    } catch (error) {
+      console.warn('[SettingsManager]', `Could not get the name of vehicle '${vehicleId}'.`, error)
+    }
   }
 
   /**
@@ -1140,6 +1166,7 @@ export class SettingsManager {
     // Set the current vehicle ID
     console.log(`[SettingsManager] Setting current vehicle ID to: '${vehicleId}'.`)
     this.currentVehicleId = vehicleId
+    this.saveVehicleName(vehicleAddress, vehicleId)
 
     // Import migrated vehicle settings to local storage if we don't have them yet
     // This should happen after we have the vehicle ID, because we need to know to which vehicle we are importing the settings to
