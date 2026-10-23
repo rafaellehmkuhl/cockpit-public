@@ -8,7 +8,11 @@
     <MapLayerControl
       ref="layerControlRef"
       :base-layers="tileSelection.baseLayers.value"
-      :overlays="[...tileSelection.overlays.value, ...mapOverlays.selectorEntries.value]"
+      :overlays="[
+        ...tileSelection.overlays.value,
+        ...mapOverlays.selectorEntries.value,
+        ...externalOverlayLayers.selectorEntries.value,
+      ]"
       @select-base="tileSelection.selectBaseLayer"
       @toggle-overlay="onToggleOverlay"
     />
@@ -988,6 +992,7 @@ import { useBaseStationOverlay } from '@/composables/baseStation/useBaseStationO
 import { useMissionPathSignalOverlay } from '@/composables/baseStation/useMissionPathSignalOverlay'
 import { useInteractionDialog } from '@/composables/interactionDialog'
 import { useDragMeasureOverlay } from '@/composables/map/useDragMeasureOverlay'
+import { useExternalMapOverlayLayers } from '@/composables/map/useExternalMapOverlayLayers'
 import { useFenceDrawing } from '@/composables/map/useFenceDrawing'
 import { useLiveMeasureOverlay } from '@/composables/map/useLiveMeasureOverlay'
 import { useMapAutoResize } from '@/composables/map/useMapAutoResize'
@@ -1447,6 +1452,9 @@ const { observe: observeMapResize } = useMapAutoResize()
 const mapOverlays = useMapOverlays()
 const overlayLoadingIds = mapOverlays.loadingIds
 const overlaysDialogOpen = ref(false)
+
+// Draws the overlays external software (BlueOS extensions, embedded pages) sent onto the planning map
+const externalOverlayLayers = useExternalMapOverlayLayers()
 
 // Frame the map on a GeoTIFF overlay when requested from the configuration panel
 watch(
@@ -4836,7 +4844,9 @@ const planningMapElement = ref<HTMLElement>()
 // The selector takes GeoTIFF rows next to the tile overlays, which only hide on this map.
 const onToggleOverlay = (id: string, enabled: boolean): void => {
   if (mapOverlays.selectorEntries.value.some((entry) => entry.id === id)) mapOverlays.setOverlayShown(id, enabled)
-  else tileSelection.setOverlayEnabled(id, enabled)
+  if (externalOverlayLayers.selectorEntries.value.some((entry) => entry.id === id)) {
+    externalOverlayLayers.setOverlayShown(id, enabled)
+  } else tileSelection.setOverlayEnabled(id, enabled)
 }
 
 onMounted(() => {
@@ -4933,6 +4943,7 @@ const onPlanningMapLoaded = async (instance: MapLibreMap): Promise<void> => {
 
   // Render any user-loaded GeoTIFF overlays and keep them in sync with the stored metadata
   await mapOverlays.initOverlays(instance)
+  externalOverlayLayers.init(instance)
 }
 
 const onPlanningMapContextMenu = (e: MapMouseEvent): void => {
@@ -4993,6 +5004,7 @@ onUnmounted(() => {
   destroyTouchDrawing()
 
   mapOverlays.destroyOverlays()
+  externalOverlayLayers.destroy()
   tileSelection.destroy()
 
   // Reset the map context so descendants stop reacting to the destroyed instance, then release the map: each one

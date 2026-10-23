@@ -118,7 +118,11 @@
       <MapLayerControl
         ref="layerControlRef"
         :base-layers="tileSelection.baseLayers.value"
-        :overlays="[...tileSelection.overlays.value, ...mapOverlays.selectorEntries.value]"
+        :overlays="[
+          ...tileSelection.overlays.value,
+          ...mapOverlays.selectorEntries.value,
+          ...externalOverlayLayers.selectorEntries.value,
+        ]"
         @select-base="tileSelection.selectBaseLayer"
         @toggle-overlay="onToggleOverlay"
       />
@@ -301,6 +305,8 @@ import PoiMapArrows from '@/components/poi/PoiMapArrows.vue'
 import { confirmRemoveBaseStation, useBaseStation } from '@/composables/baseStation/useBaseStation'
 import { useBaseStationOverlay } from '@/composables/baseStation/useBaseStationOverlay'
 import { useInteractionDialog } from '@/composables/interactionDialog'
+import { useExternalMapOverlayLayers } from '@/composables/map/useExternalMapOverlayLayers'
+import { useHasAnyMapOverlay } from '@/composables/map/useExternalMapOverlays'
 import { useMapAutoResize } from '@/composables/map/useMapAutoResize'
 import { useMapBoxZoom } from '@/composables/map/useMapBoxZoom'
 import { useMapCenterFromUserLocation } from '@/composables/map/useMapCenterFromUserLocation'
@@ -695,6 +701,10 @@ const tileLayers = useMapTileLayers({ seamarks: true, marineProfile: true })
 const { osm, esri, overlays } = tileLayers
 const seamarks = overlays['Seamarks']
 
+// Draws the overlays external software (BlueOS extensions, embedded pages) sent onto this map
+const externalOverlayLayers = useExternalMapOverlayLayers()
+const hasAnyMapOverlay = useHasAnyMapOverlay()
+
 // Replace failed tiles with a procedural noise background sampled by lat/lon
 const getTileFallbackOptions = (): NoiseTileOptions => ({
   baseColor: missionStore.mapFallbackBaseColor,
@@ -733,7 +743,9 @@ let controlsShown = false
 // The selector takes GeoTIFF rows next to the tile overlays, which only hide on this map.
 const onToggleOverlay = (id: string, enabled: boolean): void => {
   if (mapOverlays.selectorEntries.value.some((entry) => entry.id === id)) mapOverlays.setOverlayShown(id, enabled)
-  else tileSelection.setOverlayEnabled(id, enabled)
+  if (externalOverlayLayers.selectorEntries.value.some((entry) => entry.id === id)) {
+    externalOverlayLayers.setOverlayShown(id, enabled)
+  } else tileSelection.setOverlayEnabled(id, enabled)
 }
 
 // The layer selector sits in the top-right corner, and the zoom buttons and the scale in the bottom-right one, as
@@ -915,6 +927,7 @@ const onMapLoaded = async (instance: MapLibreMap): Promise<void> => {
 
   // Render any user-loaded GeoTIFF overlays and keep them in sync with the stored metadata
   await mapOverlays.initOverlays(instance)
+  externalOverlayLayers.init(instance)
 
   if (missionStore.followVehicleOnMap === true) {
     targetFollower.follow(WhoToFollow.VEHICLE)
@@ -1135,6 +1148,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 
   mapOverlays.destroyOverlays()
+  externalOverlayLayers.destroy()
   tileSelection.destroy()
 
   mapBase.value?.removeEventListener('touchstart', onTouchStart)
@@ -1533,7 +1547,7 @@ const updateSkipToWpMenu = (): void => {
 const updateOverlayMenuLabel = (): void => {
   const overlayItem = menuItems.find((item) => (item as any)._isOverlay === true)
   if (overlayItem) {
-    overlayItem.item = missionStore.mapOverlays.length > 0 ? 'Manage overlays' : 'Add overlay (GeoTIFF)'
+    overlayItem.item = hasAnyMapOverlay.value ? 'Manage overlays' : 'Add overlay (GeoTIFF)'
   }
 }
 

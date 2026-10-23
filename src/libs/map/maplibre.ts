@@ -140,6 +140,7 @@ export const mapLayerSlots = [
   'base',
   'raster-overlay',
   'geotiff',
+  'external-overlay',
   'coverage',
   'fence',
   'mission',
