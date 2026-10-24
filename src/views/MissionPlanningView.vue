@@ -4342,7 +4342,15 @@ const createSurveyVertexMarker = (
   // A drag ends with a click on the vertex, which must not delete it.
   element.addEventListener('click', (event: MouseEvent) => {
     event.stopPropagation()
-    if (!justDragged) onClick(marker)
+    if (justDragged) return
+    // While the area is still being drawn, a click on any corner closes it, leaving deletion to the trash button.
+    const clickedTrash = (event.target as Element | null)?.closest('.delete-popup')
+    if (isDrawingSurveyPolygon.value && surveyPolygonVertexesPositions.value.length >= 3 && !clickedTrash) {
+      logUserAction('Closed survey polygon by clicking a vertex')
+      isDrawingSurveyPolygon.value = false
+      return
+    }
+    onClick(marker)
   })
   return marker
 }
