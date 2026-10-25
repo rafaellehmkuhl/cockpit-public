@@ -16,7 +16,8 @@ export const useDevelopmentStore = defineStore('development', () => {
   const showConsole = ref(false)
   const enableSystemLogging = useBlueOsStorage(systemLoggingEnablingKey, true)
   const enableBlueOsSettingsSync = useStorage(blueOsSettingsSyncEnablingKey, true)
-  const showSplashScreenOnStartup = useStorage(showSplashScreenOnStartupKey, true)
+  // Synced, so a settings file can carry it: the presentation's file turns it off for the stage.
+  const showSplashScreenOnStartup = useBlueOsStorage(showSplashScreenOnStartupKey, true)
 
   // The switch did nothing for a while, so a computer where it was turned off long ago is told once per session.
   let syncOffNoticeShown = false
