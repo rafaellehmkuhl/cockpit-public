@@ -419,11 +419,23 @@ onMounted(() => {
     }, 5000)
   }
 
-  if (!interfaceStore.userHasSeenTutorial) {
-    setTimeout(() => {
-      interfaceStore.isTutorialVisible = true
-    }, 6000)
-  }
+  // Offered rather than opened, so a first launch is never covered by a dialog the user did not ask for.
+  setTimeout(() => {
+    if (interfaceStore.userHasSeenTutorial || interfaceStore.isTutorialVisible) return
+    openSnackbar({
+      message: 'Want to learn how to use Cockpit?',
+      variant: 'info',
+      persistent: true,
+      closeButton: true,
+      action: {
+        label: 'Open tutorial',
+        handler: () => {
+          logUserAction('Opened the tutorial from the first-launch snackbar')
+          interfaceStore.isTutorialVisible = true
+        },
+      },
+    })
+  }, 6000)
 })
 
 watch(showDiscoveryDialog, (isOpen) => {
