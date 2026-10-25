@@ -478,7 +478,9 @@ watch(availableUsers, (users) => {
     return
   }
   if (!selectedUserId.value || !users.includes(selectedUserId.value)) {
-    selectedUserId.value = users[0]
+    // The package in use is the one an import is meant for, so it is picked over the first one alphabetically.
+    const current = localStorage.getItem(cockpitLastConnectedUserKey)
+    selectedUserId.value = current && users.includes(current) ? current : users[0]
   }
 })
 
@@ -488,7 +490,8 @@ watch(availableVehicles, (vehicles) => {
     return
   }
   if (!selectedVehicleId.value || !vehicles.includes(selectedVehicleId.value)) {
-    selectedVehicleId.value = vehicles[0]
+    const current = localStorage.getItem(cockpitLastConnectedVehicleKey)
+    selectedVehicleId.value = current && vehicles.includes(current) ? current : vehicles[0]
   }
 })
 
