@@ -700,11 +700,23 @@ const uploadConfigFile = (): void => {
             editedValues[row.originalKey] = json[row.setting]
             await commitChanges(row)
           }
+          // A file from another Cockpit can hold settings this package has never stored, which have no row to apply.
+          const userId = selectedUserId.value
+          const vehicleId = selectedVehicleId.value
+          const known = new Set(settingsArray.value.map((row) => row.setting))
+          const missing = Object.keys(json).filter((key) => key.startsWith('cockpit-') && !known.has(key))
+          if (userId && vehicleId) {
+            for (const key of missing) {
+              await settingsManager.setKeyValue(key, json[key], Date.now(), userId, vehicleId)
+              await waitForV2ValueToPersist(key, json[key] ?? null, userId, vehicleId)
+            }
+          }
         } finally {
           isApplyingImportedConfig = false
         }
         logUserAction('Imported Cockpit settings from file')
-        openSnackbar({ message: 'Configuration file applied successfully.', variant: 'success', duration: 5000 })
+        // Actions, connections and data lake variables are only read at startup, so they need a restart to apply.
+        reloadCockpitAndWarnUser()
       } catch (error: any) {
         console.error('Error parsing configuration file: ' + error.message)
         openSnackbar({
