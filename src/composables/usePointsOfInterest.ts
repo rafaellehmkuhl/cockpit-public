@@ -289,8 +289,14 @@ const createState = (): PointsOfInterestState => {
   // Every connection re-runs the sync, so the gate closes again on each one. A failed sync still opens it, as
   // the settings manager intends for every listener of that event, or a vehicle without BlueOS would block it.
   let vehicleSyncCompleted = false
+  // A feed sends each command once, so one arriving before the sync waits for it instead of being lost.
+  // ponytail: unbounded while no vehicle syncs; coalesce per POI id if a feed streams updates for that long.
+  const feedCommandsWaitingForSync: ExternalPoiCommand[] = []
   window.addEventListener('vehicle-online', () => (vehicleSyncCompleted = false))
-  window.addEventListener('vehicle-sync-complete', () => (vehicleSyncCompleted = true))
+  window.addEventListener('vehicle-sync-complete', () => {
+    vehicleSyncCompleted = true
+    feedCommandsWaitingForSync.splice(0).forEach(applyFeedCommand)
+  })
 
   const applyExternalPoiCommand = (command: ExternalPoiCommand): void => {
     if (!vehicleSyncCompleted) throw new Error('Cockpit has not finished syncing with the vehicle yet.')
@@ -314,6 +320,14 @@ const createState = (): PointsOfInterestState => {
     updatePointOfInterest(id, { ...command.poi, ...moved })
   }
 
+  const applyFeedCommand = (command: ExternalPoiCommand): void => {
+    try {
+      applyExternalPoiCommand(command)
+    } catch (error) {
+      console.warn(`[PointsOfInterest] Ignoring external command. ${(error as Error).message}`)
+    }
+  }
+
   const handleExternalPoiMessage = (message: unknown): void => {
     if (!isExternalPoiCommand(message)) return
     const parsed = externalPoiCommandSchema.safeParse(message)
@@ -321,11 +335,11 @@ const createState = (): PointsOfInterestState => {
       console.warn(`[PointsOfInterest] Ignoring invalid external command. ${z.prettifyError(parsed.error)}`)
       return
     }
-    try {
-      applyExternalPoiCommand(parsed.data)
-    } catch (error) {
-      console.warn(`[PointsOfInterest] Ignoring external command. ${(error as Error).message}`)
+    if (!vehicleSyncCompleted) {
+      feedCommandsWaitingForSync.push(parsed.data)
+      return
     }
+    applyFeedCommand(parsed.data)
   }
 
   // The singleton outlives every consumer, so this listener is never removed.
