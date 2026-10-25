@@ -717,6 +717,16 @@ const uploadConfigFile = (): void => {
         } finally {
           isApplyingImportedConfig = false
         }
+        // Settings kept on this computer only, like the vehicle's address, never sync, so a file carries them apart.
+        // They are stored the way useStorage reads them back after the restart: strings raw, anything else as JSON.
+        const thisComputer = json['this-computer']
+        if (thisComputer && typeof thisComputer === 'object') {
+          Object.entries(thisComputer)
+            .filter(([key]) => key.startsWith('cockpit-'))
+            .forEach(([key, value]) =>
+              localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
+            )
+        }
         logUserAction('Imported Cockpit settings from file')
         // Actions, connections and data lake variables are only read at startup, so they need a restart to apply.
         reloadCockpitAndWarnUser()
