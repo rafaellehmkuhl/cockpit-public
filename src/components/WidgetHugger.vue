@@ -755,6 +755,8 @@ const showingAlignmentGuides = computed(
 }
 .outerWidget {
   position: absolute;
+  /* A widget's own layers (the video player's z-index 3) must not rise above the widgets listed before it. */
+  isolation: isolate;
   cursor: v-bind('cursorStyle');
   touch-action: v-bind('userInteractionStyle');
   left: v-bind('positionStyle.left');

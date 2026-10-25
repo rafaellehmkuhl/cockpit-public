@@ -104,6 +104,8 @@ const componentExists = (componentName: string): boolean => {
 }
 .widget-view {
   position: absolute;
+  /* An off-screen view is hidden only by being drawn first, so nothing inside it may stack above the current one. */
+  isolation: isolate;
   width: 100%;
   height: 100%;
   display: flex;
